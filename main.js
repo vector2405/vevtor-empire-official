@@ -1,97 +1,166 @@
-// Vector Portfolio 2.0 interactions
-const menuToggle = document.querySelector(".menu-toggle");
-const nav = document.querySelector(".nav");
-const navLinks = document.querySelectorAll(".nav-link");
+/* Vector Empire — accessible navigation, motion and contact interactions */
+(() => {
+  'use strict';
 
-if (menuToggle && nav) {
-  menuToggle.addEventListener("click", () => {
-    const isOpen = nav.classList.toggle("open");
-    menuToggle.setAttribute("aria-expanded", String(isOpen));
-    menuToggle.setAttribute("aria-label", isOpen ? "Close navigation menu" : "Open navigation menu");
-  });
+  const menuToggle = document.querySelector('.menu-toggle');
+  const nav = document.querySelector('.nav');
+  const navLinks = [...document.querySelectorAll('.nav-link')];
 
-  navLinks.forEach((link) => {
-    link.addEventListener("click", () => {
-      nav.classList.remove("open");
-      menuToggle.setAttribute("aria-expanded", "false");
-      menuToggle.setAttribute("aria-label", "Open navigation menu");
+  const closeMenu = ({ returnFocus = false } = {}) => {
+    if (!menuToggle || !nav) return;
+    nav.classList.remove('open');
+    menuToggle.setAttribute('aria-expanded', 'false');
+    menuToggle.setAttribute('aria-label', 'Open navigation menu');
+    if (returnFocus) menuToggle.focus();
+  };
+
+  if (menuToggle && nav) {
+    menuToggle.addEventListener('click', () => {
+      const open = menuToggle.getAttribute('aria-expanded') !== 'true';
+      nav.classList.toggle('open', open);
+      menuToggle.setAttribute('aria-expanded', String(open));
+      menuToggle.setAttribute('aria-label', open ? 'Close navigation menu' : 'Open navigation menu');
     });
-  });
 
-  document.addEventListener("click", (event) => {
-    if (!nav.contains(event.target) && !menuToggle.contains(event.target)) {
-      nav.classList.remove("open");
-      menuToggle.setAttribute("aria-expanded", "false");
-      menuToggle.setAttribute("aria-label", "Open navigation menu");
-    }
-  });
-}
+    navLinks.forEach((link) => link.addEventListener('click', () => closeMenu()));
 
-const revealItems = document.querySelectorAll(".reveal");
-if ("IntersectionObserver" in window) {
-  const revealObserver = new IntersectionObserver((entries, observer) => {
-    entries.forEach((entry) => {
-      if (entry.isIntersecting) {
-        entry.target.classList.add("is-visible");
-        observer.unobserve(entry.target);
+    document.addEventListener('click', (event) => {
+      if (!nav.contains(event.target) && !menuToggle.contains(event.target)) closeMenu();
+    });
+
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && menuToggle.getAttribute('aria-expanded') === 'true') {
+        closeMenu({ returnFocus: true });
       }
     });
-  }, { threshold: 0.12 });
-  revealItems.forEach((item) => revealObserver.observe(item));
-} else {
-  revealItems.forEach((item) => item.classList.add("is-visible"));
-}
 
-const backTop = document.querySelector(".back-top");
-function updateBackTop() {
-  if (backTop) backTop.classList.toggle("visible", window.scrollY > 500);
-}
-window.addEventListener("scroll", updateBackTop, { passive: true });
-updateBackTop();
-if (backTop) backTop.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
+    window.addEventListener('resize', () => {
+      if (window.innerWidth > 760) closeMenu();
+    }, { passive: true });
+  }
 
-const year = document.querySelector("#year");
-if (year) year.textContent = new Date().getFullYear();
-
-// Highlight the navigation link for the section currently in view.
-const sections = document.querySelectorAll("main section[id], main section:not([id])");
-if ("IntersectionObserver" in window) {
-  const sectionObserver = new IntersectionObserver((entries) => {
-    entries.forEach((entry) => {
-      if (!entry.isIntersecting) return;
-      const id = entry.target.id;
-      if (!id) return;
-      navLinks.forEach((link) => {
-        const active = link.getAttribute("href") === `#${id}`;
-        link.classList.toggle("active", active);
+  // Reveal content as it enters the viewport, while respecting reduced motion.
+  const revealItems = document.querySelectorAll('.reveal');
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduceMotion || !('IntersectionObserver' in window)) {
+    revealItems.forEach((item) => item.classList.add('is-visible'));
+  } else {
+    const revealObserver = new IntersectionObserver((entries, observer) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        entry.target.classList.add('is-visible');
+        observer.unobserve(entry.target);
       });
-    });
-  }, { rootMargin: "-35% 0px -55% 0px" });
-  sections.forEach((section) => { if (section.id) sectionObserver.observe(section); });
-}
+    }, { threshold: 0.12, rootMargin: '0px 0px -30px 0px' });
+    revealItems.forEach((item) => revealObserver.observe(item));
+  }
 
-// Email-app fallback for visitors who prefer to send their message through email.
-const emailFallbackButton = document.getElementById('send-by-email');
-if (emailFallbackButton) {
-  emailFallbackButton.addEventListener('click', () => {
-    const name = document.getElementById('visitor-name').value.trim();
-    const email = document.getElementById('visitor-email').value.trim();
-    const message = document.getElementById('visitor-message').value.trim();
-    if (!name || !email || !message) {
-      document.getElementById('form-note').textContent = 'Please fill in your name, email, and message first.';
-      return;
-    }
-    const subject = encodeURIComponent('Portfolio enquiry from ' + name);
-    const body = encodeURIComponent('Name: ' + name + '\\nReply email: ' + email + '\\n\\nMessage:\\n' + message);
-    window.location.href = 'mailto:vectorempire.tech@gmail.com?subject=' + subject + '&body=' + body;
-  });
-}
-const portfolioContactForm = document.getElementById('contact-form');
-if (portfolioContactForm) {
-  portfolioContactForm.addEventListener('submit', (event) => {
-    if (portfolioContactForm.action.includes('YOUR_FORM_ID')) {
+  // Back-to-top control.
+  const backTop = document.querySelector('.back-top');
+  const updateBackTop = () => {
+    if (backTop) backTop.classList.toggle('visible', window.scrollY > 500);
+  };
+  window.addEventListener('scroll', updateBackTop, { passive: true });
+  updateBackTop();
+  if (backTop) {
+    backTop.addEventListener('click', () => {
+      window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
+    });
+  }
+
+  // Keep the copyright year current.
+  const year = document.querySelector('#year');
+  if (year) year.textContent = String(new Date().getFullYear());
+
+  // Highlight the navigation item for the section currently in view.
+  const observedSections = document.querySelectorAll('main section[id]');
+  if ('IntersectionObserver' in window && navLinks.length) {
+    const sectionObserver = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        const currentId = entry.target.id;
+        navLinks.forEach((link) => {
+          const isCurrent = link.getAttribute('href') === `#${currentId}`;
+          link.classList.toggle('active', isCurrent);
+          if (isCurrent) link.setAttribute('aria-current', 'location');
+          else link.removeAttribute('aria-current');
+        });
+      });
+    }, { rootMargin: '-35% 0px -55% 0px', threshold: 0 });
+    observedSections.forEach((section) => sectionObserver.observe(section));
+  }
+
+  // Contact form: submit through Formspree without leaving the page.
+  const contactForm = document.querySelector('#contact-form');
+  const formNote = document.querySelector('#form-note');
+  const submitButton = contactForm?.querySelector('[type="submit"]');
+  const emailFallbackButton = document.querySelector('#send-by-email');
+  const setFormMessage = (message, state = 'info') => {
+    if (!formNote) return;
+    formNote.textContent = message;
+    formNote.dataset.state = state;
+  };
+
+  if (contactForm) {
+    contactForm.addEventListener('submit', async (event) => {
       event.preventDefault();
-      document.getElementById('form-note').textContent = 'Online delivery is not connected yet. Create a Formspree form, replace YOUR_FORM_ID in index.html with your form ID, or use the email-app button.';
-    }
-  });
-}
+      if (!contactForm.reportValidity()) return;
+
+      // Basic spam trap. Real visitors should never see or fill this field.
+      const honeypot = contactForm.querySelector('[name="_gotcha"]');
+      if (honeypot?.value.trim()) {
+        setFormMessage('Thanks. Your message has been received.', 'success');
+        contactForm.reset();
+        return;
+      }
+
+      if (!navigator.onLine) {
+        setFormMessage('You appear to be offline. Please reconnect and try again, or use the email-app option below.', 'error');
+        return;
+      }
+
+      const originalButtonText = submitButton?.innerHTML;
+      if (submitButton) {
+        submitButton.disabled = true;
+        submitButton.setAttribute('aria-busy', 'true');
+        submitButton.textContent = 'Sending…';
+      }
+      setFormMessage('Sending your message…');
+
+      try {
+        const response = await fetch(contactForm.action, {
+          method: 'POST',
+          body: new FormData(contactForm),
+          headers: { Accept: 'application/json' }
+        });
+        if (!response.ok) throw new Error(`Form submission failed (${response.status}).`);
+        contactForm.reset();
+        setFormMessage('Thank you! Your message has been sent. We’ll get back to you as soon as we can.', 'success');
+      } catch (error) {
+        setFormMessage('We couldn’t submit the form just now. Please try again or use the “Use my email app instead” option.', 'error');
+      } finally {
+        if (submitButton) {
+          submitButton.disabled = false;
+          submitButton.removeAttribute('aria-busy');
+          submitButton.innerHTML = originalButtonText || 'Send message';
+        }
+      }
+    });
+  }
+
+  if (emailFallbackButton && contactForm) {
+    emailFallbackButton.addEventListener('click', () => {
+      const name = document.querySelector('#visitor-name')?.value.trim() || '';
+      const email = document.querySelector('#visitor-email')?.value.trim() || '';
+      const message = document.querySelector('#visitor-message')?.value.trim() || '';
+      if (!name || !email || !message) {
+        setFormMessage('Please fill in your name, email address and message first.', 'error');
+        contactForm.reportValidity();
+        return;
+      }
+      const subject = encodeURIComponent(`Vector Empire enquiry from ${name}`);
+      const body = encodeURIComponent(`Name: ${name}\nReply email: ${email}\n\nMessage:\n${message}`);
+      window.location.href = `mailto:vectorempire.tech@gmail.com?subject=${subject}&body=${body}`;
+    });
+  }
+})();
