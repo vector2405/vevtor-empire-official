@@ -153,14 +153,50 @@
       const name = document.querySelector('#visitor-name')?.value.trim() || '';
       const email = document.querySelector('#visitor-email')?.value.trim() || '';
       const message = document.querySelector('#visitor-message')?.value.trim() || '';
+      const service = document.querySelector('#visitor-service')?.value || 'Not specified';
       if (!name || !email || !message) {
         setFormMessage('Please fill in your name, email address and message first.', 'error');
         contactForm.reportValidity();
         return;
       }
       const subject = encodeURIComponent(`Vector Empire enquiry from ${name}`);
-      const body = encodeURIComponent(`Name: ${name}\nReply email: ${email}\n\nMessage:\n${message}`);
+      const body = encodeURIComponent(`Name: ${name}\nReply email: ${email}\nService: ${service}\n\nMessage:\n${message}`);
       window.location.href = `mailto:vectorempire.tech@gmail.com?subject=${subject}&body=${body}`;
     });
   }
+
+  // Accessible graphic-design preview. Uses the browser's native dialog element.
+  const designDialog = document.querySelector('#design-lightbox');
+  const designPreview = designDialog?.querySelector('.lightbox-image');
+  const designTitle = designDialog?.querySelector('.lightbox-title');
+  const designClose = designDialog?.querySelector('.lightbox-close');
+  const designCards = document.querySelectorAll('[data-lightbox]');
+
+  if (designDialog && designPreview && designTitle) {
+    designCards.forEach((card) => {
+      card.addEventListener('click', () => {
+        const imagePath = card.getAttribute('data-lightbox');
+        const title = card.getAttribute('data-title') || 'Design preview';
+        const thumbnail = card.querySelector('img');
+        if (!imagePath) return;
+        designPreview.src = imagePath;
+        designPreview.alt = thumbnail?.alt || title;
+        designTitle.textContent = title;
+        if (typeof designDialog.showModal === 'function') designDialog.showModal();
+      });
+    });
+
+    const closeDesignPreview = () => {
+      if (designDialog.open) designDialog.close();
+    };
+    designClose?.addEventListener('click', closeDesignPreview);
+    designDialog.addEventListener('click', (event) => {
+      if (event.target === designDialog) closeDesignPreview();
+    });
+    designDialog.addEventListener('close', () => {
+      designPreview.removeAttribute('src');
+      designPreview.alt = '';
+    });
+  }
+
 })();
