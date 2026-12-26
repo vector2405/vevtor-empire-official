@@ -106,13 +106,8 @@
       event.preventDefault();
       if (!contactForm.reportValidity()) return;
 
-      // Basic spam trap. Real visitors should never see or fill this field.
-      const honeypot = contactForm.querySelector('[name="_gotcha"]');
-      if (honeypot?.value.trim()) {
-        setFormMessage('Thanks. Your message has been received.', 'success');
-        contactForm.reset();
-        return;
-      }
+      // Submit every valid visitor message to Formspree.
+      // Do not show success or reset the form before Formspree accepts it.
 
       if (!navigator.onLine) {
         setFormMessage('You appear to be offline. Please reconnect and try again, or use the email-app option below.', 'error');
@@ -133,11 +128,21 @@
           body: new FormData(contactForm),
           headers: { Accept: 'application/json' }
         });
-        if (!response.ok) throw new Error(`Form submission failed (${response.status}).`);
+        if (!response.ok) {
+          let detail = '';
+          try {
+            const result = await response.json();
+            detail = Array.isArray(result.errors) ? result.errors.map((item) => item.message).join(' ') : '';
+          } catch (_) { /* The server may return a non-JSON error page. */ }
+          throw new Error(detail || `Form submission failed (${response.status}).`);
+        }
         contactForm.reset();
-        setFormMessage('Thank you! Your message has been sent. We’ll get back to you as soon as we can.', 'success');
+        setFormMessage('Your message was accepted by the contact service. If you do not receive a reply, please email us directly using the Gmail link above.', 'success');
       } catch (error) {
-        setFormMessage('We couldn’t submit the form just now. Please try again or use the “Use my email app instead” option.', 'error');
+        const reason = error instanceof Error && error.message
+          ? ` (${error.message})`
+          : '';
+        setFormMessage(`Your message could not be submitted${reason}. Please try again, or use the Gmail email option below.`, 'error');
       } finally {
         if (submitButton) {
           submitButton.disabled = false;
@@ -161,7 +166,9 @@
       }
       const subject = encodeURIComponent(`Vector Empire enquiry from ${name}`);
       const body = encodeURIComponent(`Name: ${name}\nReply email: ${email}\nService: ${service}\n\nMessage:\n${message}`);
-      window.location.href = `mailto:vectorempire.tech@gmail.com?subject=${subject}&body=${body}`;
+      const gmailCompose = `https://mail.google.com/mail/?view=cm&fs=1&to=vectorempire.tech@gmail.com&su=${subject}&body=${body}`;
+      const mailWindow = window.open(gmailCompose, '_blank', 'noopener,noreferrer');
+      if (!mailWindow) window.location.href = `mailto:vectorempire.tech@gmail.com?subject=${subject}&body=${body}`;
     });
   }
 
